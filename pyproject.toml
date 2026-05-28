@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Adsorption PDF extraction and CIF analysis pipeline."
 readme = "README.md"
 requires-python = ">=3.11"
+authors = [{ name = "pyads course team" }]
 dependencies = [
   "PyPDF2==3.0.1",
   "pandas>=2.2.3",
@@ -20,5 +21,44 @@ dependencies = [
   "ase>=3.28.0",
 ]
 
+[project.scripts]
+pyads = "pyads.cli:main"
+
+[project.optional-dependencies]
+dev = [
+  "pylint>=3.3.0,<4",
+  "pycodestyle>=2.12.0,<3",
+  "pydocstyle>=6.3.0,<7",
+  "pytest>=8.3.0,<9",
+]
+
 [tool.setuptools]
 packages = ["pyads"]
+py-modules = ["runner", "cif_file_finder", "cif_file_analyzer", "extractor", "cli", "test"]
+
+[tool.pylint.main]
+py-version = "3.11"
+jobs = 0
+ignore-paths = ["^data/.*$", "^PDF/.*$", "^TXT/.*$", "^cif_file/.*$"]
+
+[tool.pylint.messages_control]
+disable = [
+  "missing-module-docstring",
+  "missing-function-docstring",
+  "too-few-public-methods",
+  "duplicate-code",
+  "line-too-long",
+  "trailing-newlines",
+  "mixed-line-endings",
+  "too-many-arguments",
+  "too-many-positional-arguments",
+  "broad-exception-caught",
+  "inconsistent-return-statements",
+  "too-many-locals",
+  "logging-fstring-interpolation",
+  "import-outside-toplevel",
+  "no-member",
+]
+
+[tool.pylint.format]
+max-line-length = 120

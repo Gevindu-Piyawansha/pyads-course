@@ -11,6 +11,7 @@ Pipeline:
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 from pyads.config import EXTRACTION_DIR, EXTRACTION_MAX_CHARS, EXTRACTION_MODEL, TEXT_DIR, VALIDATION_MAX_CHARS
@@ -24,6 +25,29 @@ from cif_file_finder import find_cif_for_material, make_session, read_input_tabl
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_CIF_INPUT_JSON = EXTRACTION_DIR / "adsorption_data.json"
+
+
+def _maybe_print_token_cost(usage: dict) -> None:
+    flat_usage = usage.get("total", {})
+    prompt_tokens = int(flat_usage.get("prompt_tokens", 0) or 0)
+    completion_tokens = int(flat_usage.get("completion_tokens", 0) or 0)
+    if not (prompt_tokens or completion_tokens):
+        return
+
+    prompt_price = float(os.getenv("MISTRAL_PROMPT_PRICE_PER_MTOK", "0") or 0.0)
+    completion_price = float(os.getenv("MISTRAL_COMPLETION_PRICE_PER_MTOK", "0") or 0.0)
+    if prompt_price <= 0 and completion_price <= 0:
+        return
+
+    estimated_cost = (
+        (prompt_tokens / 1_000_000.0) * prompt_price
+        + (completion_tokens / 1_000_000.0) * completion_price
+    )
+    print(
+        "Estimated extraction token cost: "
+        f"${estimated_cost:.6f} "
+        f"(prompt ${prompt_price}/Mtok, completion ${completion_price}/Mtok)."
+    )
 
 
 def run_ocr() -> None:
@@ -65,6 +89,7 @@ def run_extraction(args: argparse.Namespace) -> None:
         )
     else:
         print("Mistral LLM token usage was not returned by the API.")
+    _maybe_print_token_cost(usage)
 
 
 def run_cif_download(args: argparse.Namespace) -> None:

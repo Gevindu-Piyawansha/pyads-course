@@ -1,6 +1,6 @@
-"""Module entrypoint for `python -m pyads`."""
+"""Module entrypoint for ``python -m pyads``."""
 
-from runner import main
+from pyads.cli import main
 
 
 if __name__ == "__main__":

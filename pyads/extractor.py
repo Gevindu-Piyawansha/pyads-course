@@ -25,10 +25,16 @@ from pyads.config import (
     TEXT_DIR,
     VALIDATION_MAX_CHARS,
 )
+from pyads.parser import loads_first_json_object
+from pyads.utils import ensure_directory, usage_tokens_available
+
+
+SCHEMA_VERSION = "1.1.0"
 
 
 SCHEMA_TEXT = """
 {
+  "schema_version": string,
   "doi": string or null,
   "title": string or null,
   "year": integer or null,
@@ -106,6 +112,7 @@ def setup_logging():
 
 def _empty_record(source_file):
     return {
+        "schema_version": SCHEMA_VERSION,
         "source_file": source_file,
         "doi": None,
         "title": None,
@@ -177,16 +184,7 @@ def _add_usage(total, usage):
 
 
 def _parse_json(content):
-    text = content.strip()
-    if text.startswith("```"):
-        text = text.strip("`")
-        if text.lower().startswith("json"):
-            text = text[4:].strip()
-    start = text.find("{")
-    end = text.rfind("}")
-    if start != -1 and end != -1:
-        text = text[start:end + 1]
-    return json.loads(text)
+    return loads_first_json_object(content)
 
 
 def _normalize_measure(value, allowed_units=None):
@@ -230,9 +228,11 @@ def _normalize_temperatures(record):
 
 def _normalize_record(record, source_file):
     normalized = _empty_record(source_file)
-    for key in ("doi", "title", "year", "material", "gases"):
+    for key in ("doi", "title", "year", "material", "gases", "schema_version"):
         if key in record:
             normalized[key] = record[key]
+    if not normalized["schema_version"]:
+        normalized["schema_version"] = SCHEMA_VERSION
     normalized["surface_area"] = _normalize_measure(
         record.get("surface_area"),
         allowed_units=("m2/g", "m^2/g", "m²/g", "sqm/g"),
@@ -319,6 +319,7 @@ def _format_temperatures(temperatures):
 
 def _flatten_record(record):
     return {
+        "schema_version": record.get("schema_version"),
         "source_file": record.get("source_file"),
         "doi": record.get("doi"),
         "title": record.get("title"),
@@ -336,8 +337,7 @@ def _flatten_record(record):
 
 
 def save_outputs(records, usage, output_dir):
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir = ensure_directory(output_dir)
 
     json_path = output_dir / "adsorption_data.json"
     excel_path = output_dir / "adsorption_data.xlsx"
@@ -438,8 +438,8 @@ def validate_existing_outputs(
 
 def _print_usage(usage):
     flat = usage.get("total") or usage.get("second_pass") or usage
-    total_tokens = int(flat.get("total_tokens") or 0)
-    if total_tokens:
+    if usage_tokens_available(flat):
+        total_tokens = int(flat.get("total_tokens") or 0)
         print(
             "Mistral LLM tokens used: "
             f"{total_tokens} total "
